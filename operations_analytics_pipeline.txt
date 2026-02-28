@@ -1,0 +1,109 @@
+"""
+Healthcare Operations Analytics Modernization
+Author: Sravya Amrutha
+"""
+
+import pandas as pd
+from pathlib import Path
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+
+
+# -------------------------------------------------
+# Load Data
+# -------------------------------------------------
+def load_data(file_path: str) -> pd.DataFrame:
+    print("Loading operations data...")
+    df = pd.read_csv(file_path)
+    print(f"Records loaded: {len(df)}")
+    return df
+
+
+# -------------------------------------------------
+# Data Preparation
+# -------------------------------------------------
+def prepare_data(df: pd.DataFrame) -> pd.DataFrame:
+    print("\nPreparing data...")
+
+    df["admission_date"] = pd.to_datetime(df["admission_date"])
+    df["discharge_date"] = pd.to_datetime(df["discharge_date"])
+
+    df["cost_per_day"] = df["total_cost"] / df["length_of_stay"]
+
+    return df
+
+
+# -------------------------------------------------
+# Department KPI Summary
+# -------------------------------------------------
+def create_department_summary(df: pd.DataFrame) -> pd.DataFrame:
+    print("\nCreating department KPIs...")
+
+    summary = (
+        df.groupby("department")
+        .agg(
+            total_admissions=("patient_id", "count"),
+            avg_los=("length_of_stay", "mean"),
+            total_cost=("total_cost", "sum"),
+            readmission_rate=("readmitted_flag", "mean"),
+        )
+        .reset_index()
+    )
+
+    return summary
+
+
+# -------------------------------------------------
+# Predict Readmission Risk
+# -------------------------------------------------
+def train_readmission_model(df: pd.DataFrame):
+    print("\nTraining readmission model...")
+
+    features = df[["length_of_stay", "total_cost"]]
+    target = df["readmitted_flag"]
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        features, target, test_size=0.2, random_state=42
+    )
+
+    model = RandomForestClassifier(random_state=42)
+    model.fit(X_train, y_train)
+
+    preds = model.predict(X_test)
+    acc = accuracy_score(y_test, preds)
+
+    print(f"Model Accuracy: {acc:.3f}")
+
+    return model
+
+
+# -------------------------------------------------
+# Save Outputs
+# -------------------------------------------------
+def save_output(df: pd.DataFrame, path: str):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+    print(f"\nSaved to: {path}")
+
+
+# -------------------------------------------------
+# Main Pipeline
+# -------------------------------------------------
+def run_pipeline():
+    input_file = "data/healthcare_operations_data.csv"
+    output_file = "reports/department_kpis.csv"
+
+    df = load_data(input_file)
+    df = prepare_data(df)
+
+    dept_summary = create_department_summary(df)
+    save_output(dept_summary, output_file)
+
+    train_readmission_model(df)
+
+    print("\nHealthcare operations modernization pipeline completed.")
+
+
+if __name__ == "__main__":
+    run_pipeline()

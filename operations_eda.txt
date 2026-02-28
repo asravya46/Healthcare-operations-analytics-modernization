@@ -1,0 +1,8 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+
+df = pd.read_csv("../data/healthcare_operations_data.csv")
+
+df.groupby("department")["total_cost"].sum().plot(kind="bar")
+plt.title("Total Cost by Department")
+plt.show()
